@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "902849466731",
+    "project_id": "newprojectren",
+    "storage_bucket": "newprojectren.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:902849466731:android:76d379454ad4dba98a7c2e",
+        "android_client_info": {
+          "package_name": "com.example.ren_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCeAkxcx5sIVgYcdI_07X3GxxfUNzeJRrw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
