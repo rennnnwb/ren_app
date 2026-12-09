@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:ren_app/screen/alerts.dart';
+import 'package:ren_app/services/notification_service.dart';
 
 class Home extends StatefulWidget {
   const Home({super.key});
@@ -82,7 +84,13 @@ class _HomeState extends State<Home> {
   }
 
   // ───────────── Direct Stock Adjustments ─────────────
-  Future<void> _updateStock(String productId, int delta, int currentStock) async {
+  Future<void> _updateStock (
+    String productId,
+    int delta,
+    int currentStock, {
+    required String productName,
+    required String unit,
+  }) async {
     final newStock = currentStock + delta;
     if (newStock < 0) return;
 
@@ -96,6 +104,15 @@ class _HomeState extends State<Home> {
           .collection ('products')
           .doc (productId)
           .update ({'stock': newStock});
+
+      // Automated push alert when stock drops to Low Stock (<= 5) or Out of Stock (0)
+      if (delta < 0 && newStock <= 5) {
+        await NotificationService.instance.triggerStockAlert (
+          productName: productName,
+          stock: newStock,
+          unit: unit,
+        );
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -327,6 +344,10 @@ class _HomeState extends State<Home> {
           ),
         ),
 
+        // Notification Bell Button with Unread Badge
+        _buildNotificationBell (),
+        const SizedBox (width: 8),
+
         // Edit Mode Toggle Button
         Container(
           height: 38,
@@ -371,6 +392,83 @@ class _HomeState extends State<Home> {
           ),
         ),
       ],
+    );
+  }
+
+  // ───────────── Notification Bell Button ─────────────
+  Widget _buildNotificationBell () {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+
+    return StreamBuilder<QuerySnapshot> (
+      stream: uid != null
+          ? FirebaseFirestore.instance
+                .collection ('users')
+                .doc (uid)
+                .collection ('notifications')
+                .where ('isRead', isEqualTo: false)
+                .snapshots ()
+          : const Stream.empty (),
+      builder: (context, snapshot) {
+        final unreadCount = snapshot.data?.docs.length ?? 0;
+
+        return GestureDetector (
+          onTap: () {
+            Navigator.of (context).push (
+              MaterialPageRoute (builder: (_) => const Alerts ()),
+            );
+          },
+          child: Stack (
+            clipBehavior: Clip.none,
+            children: [
+              Container (
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration (
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  border: Border.all (color: const Color (0xFFE2E8F0)),
+                  boxShadow: [
+                    BoxShadow (
+                      color: Colors.black.withValues (alpha: 0.04),
+                      blurRadius: 8,
+                      offset: const Offset (0, 2),
+                    ),
+                  ],
+                ),
+                child: const Icon (
+                  Icons.notifications_none_rounded,
+                  color: Color (0xFF1E293B),
+                  size: 20,
+                ),
+              ),
+              if (unreadCount > 0)
+                Positioned (
+                  right: -2,
+                  top: -2,
+                  child: Container (
+                    padding: const EdgeInsets.symmetric (
+                      horizontal: 5,
+                      vertical: 1.5,
+                    ),
+                    decoration: BoxDecoration (
+                      color: const Color (0xFFE5412A),
+                      borderRadius: BorderRadius.circular (10),
+                      border: Border.all (color: Colors.white, width: 1.5),
+                    ),
+                    child: Text (
+                      unreadCount > 9 ? '9+' : '$unreadCount',
+                      style: const TextStyle (
+                        color: Colors.white,
+                        fontSize: 9.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -945,7 +1043,13 @@ class _HomeState extends State<Home> {
               children: [
                 // Minus button -> Reduces stock by 1
                 GestureDetector(
-                  onTap: () => _updateStock(product.id, -1, product.stock),
+                  onTap: () => _updateStock (
+                    product.id,
+                    -1,
+                    product.stock,
+                    productName: product.name,
+                    unit: product.unit,
+                  ),
                   child: Container(
                     width: 30,
                     height: 30,
@@ -989,7 +1093,13 @@ class _HomeState extends State<Home> {
 
                 // Plus button -> Increases stock by 1
                 GestureDetector(
-                  onTap: () => _updateStock(product.id, 1, product.stock),
+                  onTap: () => _updateStock (
+                    product.id,
+                    1,
+                    product.stock,
+                    productName: product.name,
+                    unit: product.unit,
+                  ),
                   child: Container(
                     width: 30,
                     height: 30,

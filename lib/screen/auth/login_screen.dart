@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:ren_app/screen/auth/register_screen.dart';
 import 'package:ren_app/screen/main_shell.dart';
+import 'package:ren_app/services/notification_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -77,6 +78,8 @@ class _LoginScreenState extends State<LoginScreen> {
         email: email,
         password: password,
       );
+
+      await NotificationService.instance.saveFcmToken ();
 
       if (!mounted) return;
       Navigator.of (context).pushAndRemoveUntil (
